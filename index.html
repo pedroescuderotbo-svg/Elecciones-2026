@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESPAÑA 2026 | Monitor Electoral de Alta Precisión</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #060a13; --surface: #111827; --accent: #3b82f6; --text: #f8fafc; --dim: #94a3b8;
+            --psoe: #ef4444; --pp: #1d4ed8; --vox: #22c55e; --sumar: #ec4899;
+            --podemos: #a855f7; --junts: #00c4b3; --erc: #ffb232; --bildu: #b1d23b;
+            --pnv: #008000; --cc: #ffd700;
+        }
+
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding-bottom: 50px; line-height: 1.5; }
+        
+        .pactometer {
+            position: sticky; top: 0; background: rgba(6, 10, 19, 0.98); backdrop-filter: blur(15px);
+            padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 100; text-align: center;
+        }
+        .pacto-bar-bg { width: 100%; max-width: 1000px; height: 24px; background: #1e293b; margin: 15px auto; border-radius: 12px; overflow: hidden; display: flex; position: relative; border: 1px solid rgba(255,255,255,0.1); }
+        .pacto-fill { height: 100%; transition: 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+        .target-line { position: absolute; left: 50.2%; top: 0; bottom: 0; width: 4px; background: #fff; z-index: 20; box-shadow: 0 0 15px rgba(255,255,255,0.6); }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; margin-bottom: 50px; }
+        .party-card {
+            background: var(--surface); border-radius: 24px; padding: 2rem; border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.4s ease; cursor: pointer; position: relative; text-align: center;
+        }
+        .party-card.selected { border: 2px solid #fff; box-shadow: 0 0 40px rgba(59, 130, 246, 0.3); transform: scale(1.03); }
+        .party-card:hover { border-color: var(--accent); background: #1c2537; transform: translateY(-5px); }
+        
+        .avatar { width: 100px; height: 100px; border-radius: 30px; object-fit: cover; object-position: top; margin-bottom: 15px; border: 4px solid var(--p-color); background: #2d3748; }
+        .perc { font-size: 2.2rem; font-weight: 800; color: var(--p-color); margin: 5px 0; }
+        .seats-label { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+
+        .info-btn { margin-top: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--text); border-radius: 10px; padding: 10px 15px; cursor: pointer; font-weight: 600; transition: 0.3s; width: 100%; }
+        .info-btn:hover { background: var(--accent); color: white; }
+
+        #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.96); display: none; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(15px); padding: 20px; }
+        .modal-box { background: var(--surface); width: 100%; max-width: 750px; border-radius: 30px; padding: 3rem; border: 1px solid rgba(255,255,255,0.1); max-height: 85vh; overflow-y: auto; position: relative; }
+        .close-modal { position: absolute; top: 20px; right: 25px; font-size: 2rem; cursor: pointer; color: var(--dim); }
+        .law-card { background: rgba(255,255,255,0.03); padding: 20px; border-radius: 15px; margin-top: 15px; border-left: 5px solid var(--accent); text-align: left; }
+        .law-card h5 { margin: 0 0 8px 0; font-size: 1.1rem; color: var(--accent); }
+
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .box { background: var(--surface); border-radius: 28px; padding: 35px; border: 1px solid rgba(255,255,255,0.05); }
+        .news-item { border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 20px; margin-bottom: 20px; }
+        
+        input, textarea { width: 100%; background: #0b1120; border: 1px solid rgba(255,255,255,0.1); color: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; font-family: inherit; }
+
+        @media (max-width: 900px) { .dashboard { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <div class="pactometer">
+        <h2 style="margin:0; font-size: 1rem; letter-spacing: 2px; color: var(--accent);">📊 MONITOR ESTRATÉGICO DE PACTOS (MARZO 2026)</h2>
+        <div style="font-size: 2.8rem; font-weight: 800; margin: 10px 0;"><span id="sumSeats">0</span> <small style="font-size: 1.2rem; color: var(--dim);">/ 350</small></div>
+        <div class="pacto-bar-bg" id="pactoBar"><div class="target-line"></div></div>
+        <p id="pactoMsg" style="margin: 0; font-weight: 800; text-transform: uppercase;">Selecciona partidos para la mayoría (176)</p>
+    </div>
+
+    <div class="container">
+        <div class="grid" id="partyGrid"></div>
+
+        <div class="dashboard">
+            <div class="box">
+                <h3 style="margin-top:0; color: var(--accent); font-size: 1.5rem;">🗞️ Crónica Interna y Rumores 2026</h3>
+                <div class="news-item">
+                    <span style="background: #fbbf24; color:black; padding: 4px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: 900;">ÚLTIMA HORA</span>
+                    <h4 style="margin: 10px 0 5px;">El ascenso de Alvise (SALF)</h4>
+                    <p style="color:var(--dim); font-size: 0.9rem;">Las encuestas de marzo sitúan a 'Se Acabó la Fiesta' con opciones de entrar con hasta 2 escaños, restando principalmente a VOX y PP en Madrid.</p>
+                </div>
+                <div class="news-item">
+                    <span style="background: #ef4444; padding: 4px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: 900;">FERRAZ</span>
+                    <h4 style="margin: 10px 0 5px;">¿Giro a la derecha del PSOE?</h4>
+                    <p style="color:var(--dim); font-size: 0.9rem;">Rumores de un sector crítico que pide pactar con el PNV una "vía moderada" para aislar a los extremos si los números no dan.</p>
+                </div>
+                <div class="news-item">
+                    <span style="background: #10b981; padding: 4px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: 900;">CATALUÑA</span>
+                    <h4 style="margin: 10px 0 5px;">Puigdemont y el 2026</h4>
+                    <p style="color:var(--dim); font-size: 0.9rem;">Junts advierte: "Sin gestión de la caja (impuestos), no hay investidura". Bloqueo total en el horizonte.</p>
+                </div>
+            </div>
+
+            <div class="box">
+                <h3 style="margin-top:0; font-size: 1.5rem;">💬 Foro de Opinión Ciudadana</h3>
+                <form id="chatForm">
+                    <input type="text" id="nick" placeholder="Nombre o Alias" required>
+                    <textarea id="msg" placeholder="¿Ves posible un pacto PP-VOX-PNV?" rows="4" required></textarea>
+                    <button type="submit" class="info-btn" style="background:var(--accent); color:white;">PUBLICAR ANÁLISIS</button>
+                </form>
+                <div id="wall" style="margin-top:25px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal">
+        <div class="modal-box">
+            <span class="close-modal" onclick="document.getElementById('modal').style.display='none'">&times;</span>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        const partiesData = [
+            { 
+                id: 'pp', n: 'Partido Popular', l: 'Alberto N. Feijóo', e: 140, p: 31.9, c: 'var(--pp)', 
+                img: 'b/bd/Alberto_N%C3%BA%C3%B1ez_Feij%C3%B3o_June_2023_%28cropped%29.jpg',
+                analisis: 'Líder en votos pero con tendencia a la baja este mes por la fuga hacia VOX. Su estrategia se centra en atraer al votante del PNV.',
+                leyes: [
+                    {t: 'Plan de Vivienda Joven', d: 'Avales del 20% para la compra de primera vivienda y bonificación total del ITP.'},
+                    {t: 'Reforma Fiscal 2026', d: 'Deflactación de la tarifa del IRPF para ajustarla a la inflación real de estos años.'},
+                    {t: 'Ley de Libertad Educativa', d: 'Garantía de la elección de centro y refuerzo de la educación concertada.'}
+                ],
+                pactar: ['VOX', 'PNV', 'Coalición Canaria']
+            },
+            { 
+                id: 'psoe', n: 'PSOE', l: 'Pedro Sánchez', e: 108, p: 26.5, c: 'var(--psoe)', 
+                img: 'e/ec/Pedro_S%C3%A1nchez_in_2023_%28cropped%29.jpg',
+                analisis: 'Resiste mejor de lo esperado. Su discurso se basa en la "estabilidad económica" frente a la "amenaza ultra".',
+                leyes: [
+                    {t: 'Jornada Laboral', d: 'Reducción legal a las 37,5 horas semanales con el objetivo de llegar a las 35.'},
+                    {t: 'Blindaje Sanitario', d: 'Aumento del gasto mínimo en salud mental y reducción de listas de espera por ley.'},
+                    {t: 'Ley de Cuidados', d: 'Profesionalización de la asistencia a domicilio para personas dependientes.'}
+                ],
+                pactar: ['Sumar', 'Podemos', 'ERC', 'Bildu', 'Junts', 'PNV']
+            },
+            { 
+                id: 'vox', n: 'VOX', l: 'Santiago Abascal', e: 62, p: 18.0, c: 'var(--vox)', 
+                img: 'c/ca/Santiago_Abascal_2022_%28cropped%29.jpg',
+                analisis: 'Gran subida en marzo. Capitaliza el descontento agrícola y la crisis migratoria en Canarias.',
+                leyes: [
+                    {t: 'Soberanía Alimentaria', d: 'Aranceles a productos de fuera de la UE y fin de la agenda 2030 en el campo.'},
+                    {t: 'Ley de Fronteras', d: 'Despliegue militar en fronteras y deportación de inmigrantes con antecedentes.'},
+                    {t: 'Protección de la Familia', d: 'Cheque bebé de 3.000€ y bonificaciones por hijo en todos los tramos fiscales.'}
+                ],
+                pactar: ['PP']
+            },
+            { 
+                id: 'sumar', n: 'Sumar', l: 'Yolanda Díaz', e: 9, p: 6.6, c: 'var(--sumar)', 
+                img: '3/36/Yolanda_D%C3%ADaz_2020_%28cropped%29.jpg',
+                analisis: 'Momento crítico. La división con Podemos les hace perder escaños decisivos en las provincias medianas.',
+                leyes: [
+                    {t: 'Herencia Universal', d: 'Ingreso de 20.000 euros para jóvenes al cumplir 18 años para formación.'},
+                    {t: 'Impuesto a la Riqueza', d: 'Hacer permanente el impuesto a las grandes fortunas por encima de 3 millones.'},
+                    {t: 'Reforma del Alquiler', d: 'Tope estricto en los precios en todas las zonas tensionadas del país.'}
+                ],
+                pactar: ['PSOE', 'Podemos', 'ERC', 'Compromís']
+            },
+            { 
+                id: 'podemos', n: 'Podemos', l: 'Irene Montero', e: 3, p: 3.6, c: 'var(--podemos)', 
+                img: '9/91/Irene_Montero.jpg',
+                analisis: 'Recuperan pulso. Los sondeos les dan entrada en Madrid y Valencia de nuevo.',
+                leyes: [
+                    {t: 'Empresa Pública de Energía', d: 'Creación de una eléctrica estatal para bajar la factura de la luz a familias.'},
+                    {t: 'Derechos Trans 2.0', d: 'Ampliación de la cobertura sanitaria total para procesos de transición.'},
+                    {t: 'Pensión Mínima', d: 'Garantía de pensión de 1.200€ financiada con impuestos a la banca.'}
+                ],
+                pactar: ['PSOE', 'Bildu', 'Sumar']
+            },
+            { 
+                id: 'junts', n: 'Junts', l: 'Míriam Nogueras', e: 7, p: 1.7, c: 'var(--junts)', 
+                img: '4/4e/M%C3%ADriam_Nogueras_2015_%28cropped%29.jpg',
+                analisis: 'Posición de fuerza. No cederán ni un milímetro sin un modelo de financiación propio para Cataluña.',
+                leyes: [
+                    {t: 'Poder Judicial Catalán', d: 'Desconexión del sistema judicial catalán del Consejo General del Poder Judicial.'},
+                    {t: 'Traspaso de Prisiones', d: 'Gestión íntegra y exclusiva de las competencias penitenciarias.'},
+                    {t: 'Ley del Catalán', d: 'Exigencia del C1 de catalán para todos los funcionarios del Estado en la región.'}
+                ],
+                pactar: ['PSOE', 'PP (Dudoso)']
+            },
+            { 
+                id: 'erc', n: 'ERC', l: 'Gabriel Rufián', e: 7, p: 1.6, c: 'var(--erc)', 
+                img: 'c/cf/Gabriel_Rufi%C3%A1n_%282023%29.jpg',
+                analisis: 'Compitiendo con Junts. Mantienen el bloque con el PSOE pero bajo mucha presión interna.',
+                leyes: [
+                    {t: 'Cercanías (Rodalies)', d: 'Culminación del traspaso de todas las líneas ferroviarias a la Generalitat.'},
+                    {t: 'Cine en Catalán', d: 'Obligatoriedad de cuotas de doblaje y subtitulado en plataformas de streaming.'},
+                    {t: 'Banca Catalana', d: 'Fomento de entidades financieras regionales con apoyo público.'}
+                ],
+                pactar: ['PSOE', 'Sumar', 'Bildu']
+            },
+            { 
+                id: 'bildu', n: 'EH Bildu', l: 'Mertxe Aizpurua', e: 6, p: 1.5, c: 'var(--bildu)', 
+                img: 'f/fa/Mertxe_Aizpurua_Arzallus_%282019%29.jpg',
+                analisis: 'Socio preferente. Su influencia en el Gobierno es la mayor de su historia.',
+                leyes: [
+                    {t: 'Ley de Memoria', d: 'Ampliación de las indemnizaciones y reconocimiento de víctimas de violencia policial.'},
+                    {t: 'Estatuto Vasco', d: 'Nuevas transferencias en materia de puertos y gestión aeroportuaria.'},
+                    {t: 'Derecho a Decidir', d: 'Propuesta de consulta pactada sobre el estatus político vasco.'}
+                ],
+                pactar: ['PSOE', 'Podemos', 'ERC']
+            },
+            { 
+                id: 'pnv', n: 'EAJ-PNV', l: 'Aitor Esteban', e: 5, p: 1.2, c: 'var(--pnv)', 
+                img: '9/9f/Aitor_Esteban_2016_%28cropped%29.jpg',
+                analisis: 'Equilibrista. Intentan recuperar el centro-derecha vasco que se ha ido al PP o se abstiene.',
+                leyes: [
+                    {t: 'Concierto Económico', d: 'Blindaje constitucional del sistema de financiación vasco.'},
+                    {t: 'I+D+i Industrial', d: 'Plan de choque para la digitalización de la industria pesada vasca.'},
+                    {t: 'Seguridad Social', d: 'Transferencia de la gestión económica de la Seguridad Social a Euskadi.'}
+                ],
+                pactar: ['PSOE', 'PP (Solo sin VOX)']
+            },
+            { 
+                id: 'cc', n: 'CC', l: 'Fernando Clavijo', e: 3, p: 0.5, c: 'var(--cc)', 
+                img: 'd/d4/Fernando_Clavijo_Batlle_%28b%29.jpg',
+                analisis: 'Suben un escaño por la crisis migratoria. Son determinantes en caso de empate.',
+                leyes: [
+                    {t: 'Agenda Canaria', d: 'Cumplimiento del REF y bonificaciones al transporte de mercancías.'},
+                    {t: 'Mando Único Migratorio', d: 'Exigencia de un mando único del Estado en Canarias para la gestión de crisis.'},
+                    {t: 'Turismo Sostenible', d: 'Limitación de la compra de viviendas por no residentes en las islas.'}
+                ],
+                pactar: ['PP', 'PSOE']
+            }
+        ];
+
+        let selection = [];
+        const grid = document.getElementById('partyGrid');
+
+        partiesData.forEach(p => {
+            const imgUrl = `https://images.weserv.nl/?url=https://upload.wikimedia.org/wikipedia/commons/thumb/${p.img}/200px-img.jpg`;
+            grid.innerHTML += `
+                <div class="party-card" id="card-${p.id}" onclick="togglePact('${p.id}')" style="--p-color: ${p.c}">
+                    <img src="${imgUrl}" class="avatar">
+                    <div style="font-weight:800; opacity:0.6; font-size:0.8rem;">${p.n}</div>
+                    <div class="perc">${p.p}%</div>
+                    <div class="seats-label">${p.e} escaños</div>
+                    <button class="info-btn" onclick="showInfo(event, '${p.id}')">VER PROGRAMA</button>
+                </div>
+            `;
+        });
+
+        function togglePact(id) {
+            const p = partiesData.find(x => x.id === id);
+            const card = document.getElementById(`card-${id}`);
+            if(selection.includes(p)) {
+                selection = selection.filter(x => x !== p);
+                card.classList.remove('selected');
+            } else {
+                selection.push(p);
+                card.classList.add('selected');
+            }
+            updatePactometer();
+        }
+
+        function updatePactometer() {
+            const total = selection.reduce((s, p) => s + p.e, 0);
+            document.getElementById('sumSeats').innerText = total;
+            const bar = document.getElementById('pactoBar');
+            bar.innerHTML = '<div class="target-line"></div>';
+            selection.forEach(p => {
+                const w = (p.e / 350) * 100;
+                bar.innerHTML += `<div class="pacto-fill" style="width:${w}%; background:${p.c}"></div>`;
+            });
+            const m = document.getElementById('pactoMsg');
+            if(total >= 176) m.innerHTML = "🏆 <span style='color:#10b981'>INVESTIDURA POSIBLE</span>";
+            else m.innerText = total > 0 ? `Faltan ${176 - total} para la mayoría` : "Selecciona formaciones";
+        }
+
+        function showInfo(e, id) {
+            e.stopPropagation();
+            const p = partiesData.find(x => x.id === id);
+            document.getElementById('modalBody').innerHTML = `
+                <h2 style="color:${p.c}; margin:0;">${p.n}</h2>
+                <p><b>Líder:</b> ${p.l}</p>
+                <p style="color:var(--dim); font-size: 1.1rem; margin: 15px 0;">${p.analisis}</p>
+                <div style="margin:20px 0;">
+                    ${p.leyes.map(l => `<div class="law-card" style="border-left-color:${p.c}"><h5>${l.t}</h5><p>${l.d}</p></div>`).join('')}
+                </div>
+                <p style="margin-top:20px;"><b>Socios preferentes:</b> ${p.pactar.join(', ')}</p>
+            `;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        document.getElementById('chatForm').onsubmit = function(e) {
+            e.preventDefault();
+            const wall = document.getElementById('wall');
+            const div = document.createElement('div');
+            div.className = 'news-item';
+            div.style.background = 'rgba(255,255,255,0.02)';
+            div.style.padding = '15px';
+            div.style.borderRadius = '12px';
+            div.innerHTML = `<b>${document.getElementById('nick').value}:</b><br><p style="margin:5px 0; color:var(--dim)">${document.getElementById('msg').value}</p>`;
+            wall.prepend(div);
+            this.reset();
+        }
+    </script>
+</body>
+</html>
